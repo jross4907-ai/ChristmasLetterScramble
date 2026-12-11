@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Christmas Word Scramble</title>
+  <style>
+    :root {
+      --bg: #09111e; --card: #111c30; --card-border: #223454; --text: #f8fafc; --muted: #94a3b8;
+      --gold: #fbbf24; --green: #22c55e; --red: #ef4444; --blue: #38bdf8; --radius: 16px; --tile: 42px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 14px; min-height: 100vh; min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top, #172744 0%, var(--bg) 72%); background-attachment: fixed;
+      color: var(--text); display: flex; flex-direction: column; align-items: center; overflow-x: hidden;
+    }
+    .app-shell { width: 100%; max-width: 460px; display: flex; flex-direction: column; gap: 14px; position: relative; z-index: 1; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px; }
+    .brand { display: flex; align-items: center; gap: 10px; user-select: none; }
+    .brand-icon { font-size: 1.7rem; line-height: 1; }
+    .brand h1 { margin: 0; font-size: 1.08rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gold); }
+    .brand p { margin: 2px 0 0; font-size: 0.74rem; color: var(--muted); }
+    .icon-btn {
+      min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--card-border);
+      background: var(--card); color: var(--text); font-size: 1.15rem;
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .icon-btn:active, .btn:active, .tile:active { transform: scale(0.95); }
+    .hidden { display: none !important; }
+    .card { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 16px; box-shadow: 0 12px 26px rgba(0,0,0,0.35); }
+
+    .step-bar { display: grid; gap: 6px; }
+    .step-pill {
+      padding: 8px 4px; border-radius: 12px; border: 1px solid #263859; background: #0d1626;
+      font-size: 0.78rem; font-weight: 800; text-align: center; color: var(--muted);
+    }
+    .step-pill.active { border-color: var(--gold); background: rgba(251,191,36,0.14); color: var(--gold); }
+    .step-pill.solved { border-color: var(--green); background: rgba(34,197,94,0.16); color: #86efac; }
+
+    .puzzle-card { display: flex; flex-direction: column; gap: 14px; user-select: none; -webkit-user-select: none; }
+    .puzzle-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .badge { font-size: 0.76rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--blue); }
+    .status { font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+
+    .board {
+      border-radius: 14px; background: linear-gradient(180deg, #08101c 0%, #0d182b 100%);
+      border: 2px dashed #2c4268; padding: 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 14px;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .board.win { border-style: solid; border-color: var(--green); background: rgba(34,197,94,0.12); }
+    .board.shake { animation: shake 0.4s ease; border-color: var(--red); }
+    @keyframes shake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+    .scrambled-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+    .slot-lines { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .slot-group { display: flex; gap: 5px; flex-wrap: nowrap; justify-content: center; }
+    .slot {
+      width: var(--tile); height: calc(var(--tile) * 1.12); border-radius: 9px; border: none;
+      background: transparent; border-bottom: 3px solid #475569; color: #fff;
+      font-size: calc(var(--tile) * 0.55); font-weight: 900; font-family: inherit; padding: 0; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .slot.filled { background: #1e3a8a; border-bottom-color: #60a5fa; }
+    .slot.locked { background: rgba(251,191,36,0.2); border-bottom-color: var(--gold); color: #fde68a; cursor: default; }
+    .board.win .slot { background: rgba(34,197,94,0.25); border-bottom-color: var(--green); color: #dcfce7; }
+    .tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; max-width: 100%; }
+    .tile {
+      width: var(--tile); height: var(--tile); border-radius: 10px; border: none; cursor: pointer; padding: 0;
+      background: linear-gradient(180deg, #fde68a, #f59e0b); color: #3b1d04;
+      font-size: calc(var(--tile) * 0.52); font-weight: 900; font-family: inherit;
+      box-shadow: 0 3px 0 #b45309; display: inline-flex; align-items: center; justify-content: center;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .tile.used { opacity: 0.12; pointer-events: none; box-shadow: none; }
+
+    .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .btn {
+      min-height: 46px; border-radius: 12px; border: none; font-size: 0.9rem; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; font-family: inherit;
+    }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; }
+    .btn-gold { background: linear-gradient(135deg, #f59e0b, #d97706); color: #0f172a; width: 100%; }
+    .btn-success { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; }
+    .btn-secondary { background: #1e293b; color: var(--text); border: 1px solid #334155; }
+    .btn-danger { background: #3b0d12; color: #fecaca; border: 1px solid #7f1d1d; }
+    .btn-small { min-height: 38px; padding: 6px 12px; font-size: 0.82rem; }
+    .btn:disabled { opacity: 0.4; cursor: default; }
+
+    .feedback { min-height: 1.2em; font-size: 0.86rem; text-align: center; color: var(--muted); font-weight: 700; }
+    .feedback.good { color: #4ade80; } .feedback.bad { color: #fca5a5; }
+    .clue-box {
+      font-size: 0.86rem; line-height: 1.45; color: #fde68a; background: rgba(251,191,36,0.08);
+      border: 1px solid rgba(251,191,36,0.3); border-radius: 10px; padding: 9px 11px;
+    }
+    .found { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; padding: 5px 9px; border-radius: 99px; background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.45); color: #86efac; }
+
+    .victory-card { border: 2px solid var(--green); background: linear-gradient(180deg, rgba(22,163,74,0.24), rgba(17,28,48,0.96)); text-align: center; }
+    .victory-card h2 { margin: 0 0 6px; color: #4ade80; font-size: 1.24rem; letter-spacing: 0.04em; }
+    .secret-box {
+      margin: 12px 0; padding: 14px; border-radius: 12px; background: #060b14; border: 1px solid var(--green);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.45rem; font-weight: 800; letter-spacing: 0.1em; color: #fef08a; word-break: break-all;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.85); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-panel {
+      width: 100%; max-width: 460px; max-height: 90vh; max-height: 90dvh; overflow-y: auto;
+      background: #0f172a; border: 1px solid #334155; border-radius: 18px; padding: 18px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .modal-panel h2 { margin: 0; font-size: 1.12rem; }
+    .modal-panel h3 { margin: 4px 0 0; font-size: 0.86rem; color: var(--gold); text-transform: uppercase; letter-spacing: 0.06em; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .field input, .field select, .slot-row select, .custom-fields input {
+      width: 100%; min-height: 44px; border-radius: 10px; border: 1px solid #334155; background: #08101c;
+      color: var(--text); padding: 10px 12px; font-size: 16px; font-family: inherit;
+    }
+    .slots { display: flex; flex-direction: column; gap: 10px; }
+    .slot-row { display: grid; grid-template-columns: 26px 1fr 40px; gap: 8px; align-items: center; }
+    .slot-num { font-weight: 800; color: var(--blue); text-align: center; }
+    .slot-row .icon-btn { min-width: 40px; min-height: 40px; font-size: 0.95rem; }
+    .custom-fields { grid-column: 2 / 4; display: flex; flex-direction: column; gap: 6px; }
+    .custom-fields input { min-height: 40px; padding: 8px 10px; }
+    .url-box {
+      width: 100%; min-height: 70px; border-radius: 10px; border: 1px solid #334155; background: #060b14;
+      color: #38bdf8; padding: 10px; font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; word-break: break-all; resize: none;
+    }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .error-text { color: #f87171; font-size: 0.82rem; margin: 0; }
+    .hint-text { color: var(--muted); font-size: 0.78rem; margin: 0; line-height: 1.45; }
+    .ok-text { color: #4ade80; font-size: 0.82rem; margin: 0; font-weight: 700; }
+    .answer-key { margin: 0; padding-left: 20px; font-size: 0.86rem; line-height: 1.6; }
+    .answer-key b { color: #fde68a; }
+    details.key summary { cursor: pointer; color: var(--gold); font-weight: 700; font-size: 0.86rem; }
+    hr.sep { border: none; border-top: 1px solid #1e293b; margin: 2px 0; width: 100%; }
+
+    .snow { position: fixed; top: -2em; color: rgba(255,255,255,0.55); pointer-events: none; z-index: 0; animation: fall linear infinite; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(200deg); } }
+    @media (prefers-reduced-motion: reduce) { .snow { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header>
+      <div class="brand">
+        <span class="brand-icon">🔤</span>
+        <div>
+          <h1>Word Scramble</h1>
+          <p id="tagline">Unscramble the Christmas words to unlock the secret word</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="openSettingsBtn" aria-label="Organizer settings" title="Organizer settings">⚙️</button>
+    </header>
+
+    <div class="step-bar" id="stepBar"></div>
+
+    <section class="card victory-card hidden" id="victoryCard">
+      <h2>🎄 ALL WORDS UNSCRAMBLED!</h2>
+      <p style="margin: 0; font-size: 0.88rem; color: #dcfce7;">The elves are impressed! Type this secret word into Goosechase:</p>
+      <div class="secret-box" id="secretOutput"></div>
+      <button class="btn btn-gold" id="copySecretBtn">📋 Copy Secret Word</button>
+    </section>
+
+    <section class="card puzzle-card" id="puzzleCard">
+      <div class="puzzle-head">
+        <span class="badge" id="badge">Word #1</span>
+        <span class="status" id="statusText"></span>
+      </div>
+      <div class="board" id="board">
+        <div class="slot-lines" id="slotLines"></div>
+        <div class="scrambled-label">Tap the letters</div>
+        <div class="tiles" id="tiles"></div>
+      </div>
+      <div class="feedback" id="feedback">Tap letters in order to spell the word.</div>
+      <div class="clue-box hidden" id="clueBox"></div>
+      <div class="tools">
+        <button class="btn btn-secondary" id="shuffleBtn">🔀 Mix</button>
+        <button class="btn btn-secondary" id="clearBtn">⌫ Clear</button>
+        <button class="btn btn-secondary" id="hintBtn">💡 Clue</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="foundCard">
+      <div class="badge" style="margin-bottom:8px;">Words found</div>
+      <div class="found" id="foundList"></div>
+    </section>
+  </div>
+
+  <!-- PIN modal -->
+  <div class="modal-backdrop hidden" id="pinModal">
+    <div class="modal-panel">
+      <h2>🔒 Organizer Access Only</h2>
+      <p class="hint-text">Enter the Organizer PIN to choose words, see the answers, or make a Goosechase link.</p>
+      <div class="field">
+        <label for="pinInput">Organizer PIN</label>
+        <input type="password" id="pinInput" inputmode="numeric" maxlength="8" placeholder="••••" autocomplete="off">
+      </div>
+      <p class="error-text hidden" id="pinError">Incorrect PIN. Try again.</p>
+      <div class="btn-row">
+        <button class="btn btn-secondary" id="closePinBtn">Cancel</button>
+        <button class="btn btn-gold" id="submitPinBtn">Unlock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Setup modal -->
+  <div class="modal-backdrop hidden" id="setupModal">
+    <div class="modal-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h2>⚙️ Organizer Setup</h2>
+        <button class="icon-btn" id="closeSetupBtn" aria-label="Close">✕</button>
+      </div>
+      <div class="field">
+        <label for="secretInput">Secret Goosechase word (shown at the end)</label>
+        <input type="text" id="secretInput" maxlength="28" placeholder="NORTHPOLE" autocomplete="off">
+      </div>
+
+      <h3>Words in this game</h3>
+      <p class="hint-text">Pick from the built-in list, or choose <b>✏️ My own word</b> to type a family name, pet, or inside joke.</p>
+      <div class="slots" id="slots"></div>
+      <div class="btn-row">
+        <button class="btn btn-secondary btn-small" id="addSlotBtn">➕ Add word</button>
+        <button class="btn btn-secondary btn-small" id="randomBtn">🎲 Shuffle picks</button>
+      </div>
+      <div class="field">
+        <label for="randomLevel">Shuffle picks from</label>
+        <select id="randomLevel">
+          <option value="any">Any difficulty (easy → hard)</option>
+          <option value="Easy">Easy only (great for kids)</option>
+          <option value="Medium">Medium only</option>
+          <option value="Hard">Hard only</option>
+        </select>
+      </div>
+      <details class="key">
+        <summary>🔑 Show answer key</summary>
+        <ol class="answer-key" id="answerKey"></ol>
+      </details>
+      <div class="field">
+        <label for="pinSetInput">Organizer PIN</label>
+        <input type="text" id="pinSetInput" inputmode="numeric" maxlength="8" placeholder="1225" autocomplete="off">
+      </div>
+
+      <hr class="sep">
+      <h3>Save &amp; share</h3>
+      <button class="btn btn-success" id="applyBtn">✅ Save &amp; play on this device</button>
+      <button class="btn btn-primary" id="linkBtn">🔗 Make Goosechase link</button>
+      <textarea class="url-box hidden" id="urlBox" readonly></textarea>
+      <button class="btn btn-secondary hidden" id="copyLinkBtn">📋 Copy link</button>
+      <button class="btn btn-secondary" id="downloadBtn">⬇️ Download app with these words built in</button>
+      <p class="hint-text">The <b>link</b> works once this page is hosted online — paste it into a Goosechase mission. The <b>download</b> saves a copy of the app that starts with your words and secret word.</p>
+      <p class="ok-text hidden" id="setupMsg"></p>
+      <hr class="sep">
+      <button class="btn btn-danger btn-small" id="resetBtn">↺ Reset progress on this device</button>
+    </div>
+  </div>
+
+  <script>
+  /*BAKED*/const BAKED = null;/*END*/
+  const PRISTINE_SOURCE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+  /* ---------- Built-in Christmas words ---------- */
+  const WORDS = [
+    // Easy
+    { id: 'snow', d: 'Easy', w: 'SNOW', c: 'Cold and white — it falls from the sky.' },
+    { id: 'star', d: 'Easy', w: 'STAR', c: 'It goes on top of the tree.' },
+    { id: 'gift', d: 'Easy', w: 'GIFT', c: 'Something wrapped up under the tree.' },
+    { id: 'sled', d: 'Easy', w: 'SLED', c: 'Ride it down a snowy hill.' },
+    { id: 'toys', d: 'Easy', w: 'TOYS', c: 'What the elves make in the workshop.' },
+    { id: 'bells', d: 'Easy', w: 'BELLS', c: 'They jingle all the way.' },
+    { id: 'elves', d: 'Easy', w: 'ELVES', c: "Santa's little helpers." },
+    { id: 'santa', d: 'Easy', w: 'SANTA', c: 'He makes a list and checks it twice.' },
+    { id: 'angel', d: 'Easy', w: 'ANGEL', c: 'Sometimes it sits on top of the tree instead of a star.' },
+    { id: 'candy', d: 'Easy', w: 'CANDY', c: 'A sweet treat — some are shaped like canes.' },
+    { id: 'holly', d: 'Easy', w: 'HOLLY', c: 'Green leaves, red berries. Deck the halls with it!' },
+    { id: 'cookies', d: 'Easy', w: 'COOKIES', c: 'Leave these out with milk for Santa.' },
+    { id: 'mittens', d: 'Easy', w: 'MITTENS', c: 'They keep your hands warm.' },
+    // Medium
+    { id: 'sleigh', d: 'Medium', w: 'SLEIGH', c: "Santa's ride, pulled through the sky." },
+    { id: 'wreath', d: 'Medium', w: 'WREATH', c: 'A round decoration for the front door.' },
+    { id: 'tinsel', d: 'Medium', w: 'TINSEL', c: 'Sparkly strands you drape on the tree.' },
+    { id: 'carols', d: 'Medium', w: 'CAROLS', c: 'Songs you sing door to door.' },
+    { id: 'eggnog', d: 'Medium', w: 'EGGNOG', c: 'A creamy holiday drink.' },
+    { id: 'chimney', d: 'Medium', w: 'CHIMNEY', c: "Santa's way into the house." },
+    { id: 'snowman', d: 'Medium', w: 'SNOWMAN', c: 'Needs a carrot nose and a hat.' },
+    { id: 'present', d: 'Medium', w: 'PRESENT', c: 'Another word for a gift.' },
+    { id: 'reindeer', d: 'Medium', w: 'REINDEER', c: 'Dasher, Dancer, Prancer, and Vixen.' },
+    { id: 'stocking', d: 'Medium', w: 'STOCKING', c: 'Hung by the chimney with care.' },
+    { id: 'ornament', d: 'Medium', w: 'ORNAMENT', c: 'A shiny decoration you hang on the tree.' },
+    { id: 'northpole', d: 'Medium', w: 'NORTH POLE', c: 'Where Santa lives. (Two words)' },
+    { id: 'snowflake', d: 'Medium', w: 'SNOWFLAKE', c: 'No two are exactly alike.' },
+    // Hard
+    { id: 'workshop', d: 'Hard', w: 'WORKSHOP', c: 'Where the elves build the toys.' },
+    { id: 'nativity', d: 'Hard', w: 'NATIVITY', c: 'A scene with a manger, shepherds, and wise men.' },
+    { id: 'mistletoe', d: 'Hard', w: 'MISTLETOE', c: 'Hang it up and watch out for kisses!' },
+    { id: 'fruitcake', d: 'Hard', w: 'FRUITCAKE', c: 'A heavy holiday cake that gets re-gifted a lot.' },
+    { id: 'candycane', d: 'Hard', w: 'CANDY CANE', c: 'A red and white striped treat. (Two words)' },
+    { id: 'hotcocoa', d: 'Hard', w: 'HOT COCOA', c: 'Warm chocolate drink with marshmallows. (Two words)' },
+    { id: 'snowglobe', d: 'Hard', w: 'SNOW GLOBE', c: 'Shake it and watch it snow. (Two words)' },
+    { id: 'nutcracker', d: 'Hard', w: 'NUTCRACKER', c: 'A wooden soldier — and a famous ballet.' },
+    { id: 'poinsettia', d: 'Hard', w: 'POINSETTIA', c: 'A red holiday plant.' },
+    { id: 'gingerbread', d: 'Hard', w: 'GINGERBREAD', c: 'Build a house out of it, or a man!' },
+    { id: 'jinglebells', d: 'Hard', w: 'JINGLE BELLS', c: 'Dashing through the snow... (Two words)' }
+  ];
+  const BY_ID = {}; WORDS.forEach(x => { BY_ID[x.id] = x; });
+  const DEFAULT_CONFIG = { s: 'NORTHPOLE', p: ['santa', 'sleigh', 'reindeer', 'stocking', 'gingerbread'], k: '1225' };
+  const MAX_WORDS = 10;
+
+  /* ---------- Helpers ---------- */
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const cleanWord = w => String(w || '').toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim();
+
+  function sanitizeItem(it) {
+    if (typeof it === 'string') return BY_ID[it] ? it : null;
+    if (it && typeof it === 'object') {
+      const w = cleanWord(it.w).split(' ').slice(0, 3).map(x => x.slice(0, 12)).join(' ');
+      if (w.replace(/ /g, '').length < 2) return null;
+      return { w, c: String(it.c || '').trim().slice(0, 90) };
+    }
+    return null;
+  }
+  function sanitize(c) {
+    if (!c || typeof c !== 'object') return null;
+    const p = (Array.isArray(c.p) ? c.p : []).map(sanitizeItem).filter(Boolean).slice(0, MAX_WORDS);
+    if (!p.length) return null;
+    return {
+      s: String(c.s || DEFAULT_CONFIG.s).toUpperCase().trim().slice(0, 28) || DEFAULT_CONFIG.s,
+      p, k: String(c.k || '1225').replace(/\D/g, '').slice(0, 8) || '1225'
+    };
+  }
+  function encodeConfig(cfg) {
+    const b = btoa(unescape(encodeURIComponent(JSON.stringify(cfg)))).replace(/=+$/, '');
+    return b.split('').reverse().join('').replace(/\+/g, '-').replace(/\//g, '_');
+  }
+  function decodeConfig(str) {
+    try {
+      let b = str.replace(/-/g, '+').replace(/_/g, '/').split('').reverse().join('');
+      while (b.length % 4) b += '=';
+      return sanitize(JSON.parse(decodeURIComponent(escape(atob(b)))));
+    } catch (e) { return null; }
+  }
+  const configFromHash = () => { const m = (location.hash || '').match(/[#&]g=([^&]+)/); return m ? decodeConfig(m[1]) : null; };
+  const loadConfig = () => configFromHash() || decodeConfig(store.get('cws-config') || '') || sanitize(BAKED)
+    || { ...DEFAULT_CONFIG, p: DEFAULT_CONFIG.p.slice() };
+  const itemWord = it => typeof it === 'string' ? BY_ID[it].w : it.w;
+  const itemClue = it => typeof it === 'string' ? BY_ID[it].c : (it.c || 'This one is a special family word!');
+
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; }
+    catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (_) {}
+      ta.remove(); return ok;
+    }
+  }
+  function shuffled(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  /* ---------- Game state ---------- */
+  let config = loadConfig();
+  let progressKey = '';
+  let prog = { solved: [], hints: [] };
+  let cur = null; // { idx, letters, groups, tiles:[{id,ch,used}], slots:[{tile:null|id, locked}] }
+
+  function loadProgress() {
+    progressKey = 'cws-progress-' + encodeConfig(config).slice(0, 40);
+    let saved = null;
+    try { saved = JSON.parse(store.get(progressKey) || 'null'); } catch (e) {}
+    const n = config.p.length;
+    prog = {
+      solved: Array.from({ length: n }, (_, i) => !!(saved && saved.solved && saved.solved[i])),
+      hints: Array.from({ length: n }, (_, i) => (saved && saved.hints && saved.hints[i]) || 0)
+    };
+  }
+  const saveProgress = () => store.set(progressKey, JSON.stringify(prog));
+  const currentIndex = () => { const i = prog.solved.indexOf(false); return i === -1 ? config.p.length : i; };
+
+  function buildPuzzle(idx) {
+    const word = itemWord(config.p[idx]);
+    const letters = word.replace(/ /g, '');
+    const groups = word.split(' ').map(g => g.length);
+    let order;
+    let tries = 0;
+    do { order = shuffled(letters.split('')); tries++; } while (order.join('') === letters && tries < 20 && new Set(letters).size > 1);
+    cur = {
+      idx, letters, groups,
+      tiles: order.map((ch, i) => ({ id: i, ch, used: false })),
+      slots: letters.split('').map(() => ({ tile: null, locked: false }))
+    };
+    // re-apply letters already revealed by hints
+    const reveals = Math.max(0, (prog.hints[idx] || 0) - 1);
+    for (let r = 0; r < reveals; r++) revealOne(true);
+  }
+
+  const tileById = id => cur.tiles.find(t => t.id === id);
+  const filledWord = () => cur.slots.map(s => s.tile === null ? '' : tileById(s.tile).ch).join('');
+
+  function sizeTiles() {
+    const avail = Math.min($('puzzleCard').clientWidth || 400, 460) - 32 - 20;
+    const longest = Math.max.apply(null, cur ? cur.groups : [6]);
+    const t = Math.max(26, Math.min(46, Math.floor((avail - (longest - 1) * 5) / longest)));
+    document.documentElement.style.setProperty('--tile', t + 'px');
+  }
+
+  function renderSteps() {
+    const n = config.p.length, ci = currentIndex();
+    const bar = $('stepBar');
+    bar.style.gridTemplateColumns = `repeat(${Math.min(n, 5)}, 1fr)`;
+    bar.innerHTML = config.p.map((_, i) => {
+      const cls = prog.solved[i] ? 'solved' : (i === ci ? 'active' : '');
+      return `<div class="step-pill ${cls}">${prog.solved[i] ? '✓' : ''} ${n <= 4 ? 'Word ' : '#'}${i + 1}</div>`;
+    }).join('');
+    $('tagline').textContent = `Unscramble ${n} Christmas word${n > 1 ? 's' : ''} to unlock the secret word`;
+    const found = config.p.map((it, i) => prog.solved[i] ? `<span class="chip">${esc(itemWord(it))}</span>` : '').join('');
+    $('foundList').innerHTML = found;
+    $('foundCard').classList.toggle('hidden', !found);
+  }
+
+  function renderBoard() {
+    sizeTiles();
+    let pos = 0;
+    $('slotLines').innerHTML = cur.groups.map(len => {
+      let html = '<div class="slot-group">';
+      for (let k = 0; k < len; k++, pos++) {
+        const s = cur.slots[pos];
+        const ch = s.tile === null ? '' : tileById(s.tile).ch;
+        html += `<button type="button" class="slot ${s.tile !== null ? 'filled' : ''} ${s.locked ? 'locked' : ''}" data-slot="${pos}" aria-label="Letter ${pos + 1}">${ch}</button>`;
+      }
+      return html + '</div>';
+    }).join('');
+    $('tiles').innerHTML = cur.tiles.map(t =>
+      `<button type="button" class="tile ${t.used ? 'used' : ''}" data-tile="${t.id}" aria-label="${t.ch}">${t.ch}</button>`).join('');
+    const total = config.p.length;
+    $('badge').textContent = `Word ${cur.idx + 1} of ${total}`;
+    const words = cur.groups.length;
+    $('statusText').textContent = `${cur.letters.length} letters${words > 1 ? ` · ${words} words` : ''}`;
+    const lvl = prog.hints[cur.idx] || 0;
+    $('clueBox').classList.toggle('hidden', lvl < 1);
+    $('clueBox').innerHTML = lvl >= 1 ? `💡 ${esc(itemClue(config.p[cur.idx]))}` : '';
+    const canReveal = cur.slots.some(s => !s.locked) && cur.slots.filter(s => !s.locked).length > 1;
+    $('hintBtn').textContent = lvl < 1 ? '💡 Clue' : '💡 Letter';
+    $('hintBtn').disabled = lvl >= 1 && !canReveal;
+  }
+
+  function render() {
+    renderSteps();
+    const done = currentIndex() >= config.p.length;
+    $('victoryCard').classList.toggle('hidden', !done);
+    $('puzzleCard').classList.toggle('hidden', done);
+    $('secretOutput').textContent = config.s;
+    if (!done) {
+      if (!cur || cur.idx !== currentIndex()) buildPuzzle(currentIndex());
+      renderBoard();
+    }
+  }
+
+  function setFeedback(msg, cls) { const f = $('feedback'); f.textContent = msg; f.className = 'feedback ' + (cls || ''); }
+
+  function placeTile(id) {
+    const t = tileById(id); if (!t || t.used) return;
+    const slotIdx = cur.slots.findIndex(s => s.tile === null && !s.locked);
+    if (slotIdx === -1) return;
+    cur.slots[slotIdx].tile = id; t.used = true;
+    setFeedback('Keep going...', '');
+    renderBoard(); maybeCheck();
+  }
+  function removeSlot(i) {
+    const s = cur.slots[i]; if (!s || s.locked || s.tile === null) return;
+    tileById(s.tile).used = false; s.tile = null; renderBoard();
+  }
+  function removeLast() {
+    for (let i = cur.slots.length - 1; i >= 0; i--) {
+      if (!cur.slots[i].locked && cur.slots[i].tile !== null) { removeSlot(i); return; }
+    }
+  }
+  function clearAll() {
+    cur.slots.forEach(s => { if (!s.locked && s.tile !== null) { tileById(s.tile).used = false; s.tile = null; } });
+    setFeedback('Cleared! Try again.', ''); renderBoard();
+  }
+  function mix() {
+    cur.tiles = shuffled(cur.tiles);
+    renderBoard();
+  }
+
+  function revealOne(silent) {
+    const i = cur.slots.findIndex((s, k) => !s.locked && (s.tile === null || tileById(s.tile).ch !== cur.letters[k]));
+    if (i === -1) return false;
+    const need = cur.letters[i];
+    if (cur.slots[i].tile !== null) { tileById(cur.slots[i].tile).used = false; cur.slots[i].tile = null; }
+    let t = cur.tiles.find(x => !x.used && x.ch === need);
+    if (!t) {
+      const j = cur.slots.findIndex((s, k) => !s.locked && s.tile !== null && tileById(s.tile).ch === need && cur.letters[k] !== need);
+      if (j !== -1) { t = tileById(cur.slots[j].tile); t.used = false; cur.slots[j].tile = null; }
+    }
+    if (!t) return false;
+    cur.slots[i].tile = t.id; cur.slots[i].locked = true; t.used = true;
+    return true;
+  }
+  function hint() {
+    const i = cur.idx;
+    prog.hints[i] = (prog.hints[i] || 0) + 1;
+    if (prog.hints[i] >= 2) {
+      if (cur.slots.filter(s => !s.locked).length <= 1 || !revealOne(false)) { prog.hints[i]--; return; }
+      setFeedback('A letter was placed for you! 🧝', '');
+    } else {
+      setFeedback('Here\'s a clue. Tap 💡 again to get a letter.', '');
+    }
+    saveProgress(); renderBoard(); maybeCheck();
+  }
+
+  const CHEERS = ['🎉 You got it!', '⭐ Nice work!', '🎄 Ho ho ho — correct!', '🦌 Rudolph would be proud!', '🧝 The elves cheer!'];
+  const WRONG = ['Not quite — tap a letter to move it back.', 'Hmm, try mixing it up!', 'So close... rearrange a few letters.'];
+  let busy = false;
+  function maybeCheck() {
+    if (busy || cur.slots.some(s => s.tile === null)) return;
+    const board = $('board');
+    if (filledWord() === cur.letters) {
+      busy = true;
+      board.classList.add('win');
+      setFeedback(CHEERS[Math.floor(Math.random() * CHEERS.length)], 'good');
+      prog.solved[cur.idx] = true; saveProgress();
+      setTimeout(() => {
+        board.classList.remove('win'); busy = false;
+        cur = null; render();
+        if (currentIndex() >= config.p.length) {
+          burstSnow();
+          try { $('victoryCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+        } else {
+          setFeedback('Next word! Tap letters in order.', '');
+        }
+      }, 1100);
+    } else {
+      board.classList.remove('shake'); void board.offsetWidth; board.classList.add('shake');
+      setFeedback(WRONG[Math.floor(Math.random() * WRONG.length)], 'bad');
+    }
+  }
+
+  /* ---------- Events (no forms, so it works inside previews too) ---------- */
+  document.addEventListener('click', e => {
+    if (busy || !cur) return;
+    const t = e.target.closest('[data-tile]'); if (t) { placeTile(Number(t.dataset.tile)); return; }
+    const s = e.target.closest('.slot[data-slot]'); if (s) { removeSlot(Number(s.dataset.slot)); return; }
+  });
+  $('board').addEventListener('animationend', () => $('board').classList.remove('shake'));
+  $('shuffleBtn').addEventListener('click', () => { if (!busy && cur) mix(); });
+  $('clearBtn').addEventListener('click', () => { if (!busy && cur) clearAll(); });
+  $('hintBtn').addEventListener('click', () => { if (!busy && cur) hint(); });
+  window.addEventListener('keydown', e => {
+    if (!$('pinModal').classList.contains('hidden') || !$('setupModal').classList.contains('hidden')) return;
+    if (busy || !cur || $('puzzleCard').classList.contains('hidden')) return;
+    if (e.key === 'Backspace') { e.preventDefault(); removeLast(); return; }
+    if (/^[a-zA-Z]$/.test(e.key)) {
+      const t = cur.tiles.find(x => !x.used && x.ch === e.key.toUpperCase());
+      if (t) placeTile(t.id);
+    }
+  });
+  window.addEventListener('resize', () => { if (cur) renderBoard(); });
+
+  $('copySecretBtn').addEventListener('click', async () => {
+    const ok = await copyText(config.s);
+    $('copySecretBtn').textContent = ok ? '✅ Copied! Paste it in Goosechase' : 'Press and hold the word to copy it';
+    setTimeout(() => { $('copySecretBtn').textContent = '📋 Copy Secret Word'; }, 2500);
+  });
+
+  /* ---------- Snow ---------- */
+  function addFlake(fast) {
+    const f = document.createElement('div');
+    f.className = 'snow'; f.textContent = Math.random() < 0.5 ? '❄' : '•';
+    f.style.left = Math.random() * 100 + 'vw';
+    f.style.fontSize = (8 + Math.random() * 12) + 'px';
+    const dur = fast ? 3 + Math.random() * 3 : 9 + Math.random() * 9;
+    f.style.animationDuration = dur + 's';
+    if (!fast) f.style.animationDelay = (-Math.random() * dur) + 's';
+    else f.style.animationIterationCount = '1';
+    document.body.appendChild(f);
+    if (fast) setTimeout(() => f.remove(), dur * 1000 + 100);
+  }
+  for (let i = 0; i < 18; i++) addFlake(false);
+  function burstSnow() { for (let i = 0; i < 40; i++) setTimeout(() => addFlake(true), i * 40); }
+
+  /* ---------- Organizer ---------- */
+  function openPin() {
+    $('pinInput').value = ''; $('pinError').classList.add('hidden');
+    $('pinModal').classList.remove('hidden');
+    setTimeout(() => { try { $('pinInput').focus(); } catch (e) {} }, 50);
+  }
+  function submitPin() {
+    if ($('pinInput').value.trim() === config.k) { $('pinModal').classList.add('hidden'); openSetup(); }
+    else $('pinError').classList.remove('hidden');
+  }
+  $('openSettingsBtn').addEventListener('click', openPin);
+  $('closePinBtn').addEventListener('click', () => $('pinModal').classList.add('hidden'));
+  $('submitPinBtn').addEventListener('click', submitPin);
+  $('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitPin(); });
+
+  let draft = [];
+  const optionsHtml = sel => ['Easy', 'Medium', 'Hard'].map(d =>
+    `<optgroup label="${d}">` + WORDS.filter(x => x.d === d)
+      .map(x => `<option value="${x.id}" ${x.id === sel ? 'selected' : ''}>${esc(x.w)}</option>`).join('') + '</optgroup>'
+  ).join('') + `<optgroup label="Custom"><option value="__custom" ${sel === '__custom' ? 'selected' : ''}>✏️ My own word…</option></optgroup>`;
+
+  function renderSlots() {
+    $('slots').innerHTML = draft.map((it, i) => {
+      const custom = typeof it !== 'string';
+      return `
+      <div class="slot-row">
+        <span class="slot-num">${i + 1}</span>
+        <select data-pick="${i}" aria-label="Word ${i + 1}">${optionsHtml(custom ? '__custom' : it)}</select>
+        <button class="icon-btn" data-remove="${i}" aria-label="Remove word ${i + 1}" ${draft.length <= 1 ? 'disabled style="opacity:.35"' : ''}>✕</button>
+        ${custom ? `<div class="custom-fields">
+          <input type="text" data-cw="${i}" maxlength="30" placeholder="Word (e.g. GRANDMA or BUSTER)" value="${esc(it.w)}" autocomplete="off">
+          <input type="text" data-cc="${i}" maxlength="90" placeholder="Clue (e.g. Our dog who steals socks)" value="${esc(it.c)}" autocomplete="off">
+        </div>` : ''}
+      </div>`;
+    }).join('');
+    renderKey();
+    $('addSlotBtn').disabled = draft.length >= MAX_WORDS;
+  }
+  function renderKey() {
+    $('answerKey').innerHTML = draft.map(it => {
+      const w = typeof it === 'string' ? BY_ID[it].w : (cleanWord(it.w) || '(type a word)');
+      const d = typeof it === 'string' ? BY_ID[it].d : 'Custom';
+      return `<li><b>${esc(w)}</b> <span class="hint-text">(${d})</span></li>`;
+    }).join('');
+  }
+  function openSetup() {
+    draft = config.p.map(it => typeof it === 'string' ? it : { ...it });
+    $('secretInput').value = config.s; $('pinSetInput').value = config.k;
+    $('urlBox').classList.add('hidden'); $('copyLinkBtn').classList.add('hidden'); $('setupMsg').classList.add('hidden');
+    renderSlots();
+    $('setupModal').classList.remove('hidden');
+  }
+  const flash = (msg, bad) => { const m = $('setupMsg'); m.textContent = msg; m.className = bad ? 'error-text' : 'ok-text'; };
+
+  $('slots').addEventListener('change', e => {
+    const s = e.target.closest('[data-pick]'); if (!s) return;
+    const i = Number(s.dataset.pick);
+    draft[i] = s.value === '__custom' ? { w: '', c: '' } : s.value;
+    renderSlots();
+  });
+  $('slots').addEventListener('input', e => {
+    const w = e.target.closest('[data-cw]'), c = e.target.closest('[data-cc]');
+    if (w) { draft[Number(w.dataset.cw)].w = w.value; renderKey(); }
+    if (c) { draft[Number(c.dataset.cc)].c = c.value; }
+  });
+  $('slots').addEventListener('click', e => {
+    const r = e.target.closest('[data-remove]'); if (!r || draft.length <= 1) return;
+    draft.splice(Number(r.dataset.remove), 1); renderSlots();
+  });
+  $('addSlotBtn').addEventListener('click', () => {
+    if (draft.length >= MAX_WORDS) return;
+    const unused = WORDS.filter(x => !draft.includes(x.id));
+    draft.push((unused[Math.floor(Math.random() * unused.length)] || WORDS[0]).id); renderSlots();
+  });
+  $('randomBtn').addEventListener('click', () => {
+    const lvl = $('randomLevel').value;
+    const keepCustom = draft.filter(it => typeof it !== 'string');
+    const count = Math.max(1, draft.length - keepCustom.length);
+    const pool = shuffled(WORDS.filter(x => lvl === 'any' || x.d === lvl).map(x => x.id)).slice(0, count);
+    const order = { Easy: 0, Medium: 1, Hard: 2 };
+    pool.sort((a, b) => order[BY_ID[a].d] - order[BY_ID[b].d] || BY_ID[a].w.length - BY_ID[b].w.length);
+    draft = pool.concat(keepCustom); renderSlots();
+  });
+  $('closeSetupBtn').addEventListener('click', () => $('setupModal').classList.add('hidden'));
+
+  function draftConfig() {
+    const bad = draft.findIndex(it => typeof it !== 'string' && cleanWord(it.w).replace(/ /g, '').length < 2);
+    if (bad !== -1) { flash(`Word #${bad + 1} needs at least 2 letters (letters and spaces only).`, true); return null; }
+    const cfg = sanitize({ s: $('secretInput').value, p: draft, k: $('pinSetInput').value });
+    if (!cfg) flash('Pick at least one word.', true);
+    return cfg;
+  }
+  $('applyBtn').addEventListener('click', () => {
+    const cfg = draftConfig(); if (!cfg) return;
+    config = cfg; store.set('cws-config', encodeConfig(cfg));
+    if (configFromHash()) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+    loadProgress(); cur = null; render(); setFeedback('Tap letters in order to spell the word.', '');
+    flash('Saved! This device is now playing your game.');
+  });
+  $('linkBtn').addEventListener('click', () => {
+    const cfg = draftConfig(); if (!cfg) return;
+    const base = location.href.split('#')[0];
+    $('urlBox').value = base + '#g=' + encodeConfig(cfg);
+    $('urlBox').classList.remove('hidden'); $('copyLinkBtn').classList.remove('hidden');
+    if (/^(about|blob|data|file):/i.test(base)) flash('Heads up: this page is not online yet, so this link only works on this computer. Host the app first, then make links there.', true);
+    else flash('Link ready — paste it into your Goosechase mission.');
+  });
+  $('copyLinkBtn').addEventListener('click', async () => {
+    const ok = await copyText($('urlBox').value);
+    if (!ok) $('urlBox').select();
+    flash(ok ? 'Link copied!' : 'Select the link above and copy it.', !ok);
+  });
+  $('downloadBtn').addEventListener('click', () => {
+    const cfg = draftConfig(); if (!cfg) return;
+    const json = JSON.stringify(cfg).replace(/</g, '\\u003c');
+    const html = PRISTINE_SOURCE.replace(/\/\*BAKED\*\/[\s\S]*?\/\*END\*\//, () => '/*BAKED*/const BAKED = ' + json + ';/*END*/');
+    try {
+      const blob = new Blob([html], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'christmas-word-scramble.html';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      flash('Downloaded! That copy starts with your words and secret word.');
+    } catch (e) { flash('This browser blocked the download. Try opening the app directly in Chrome or Safari.', true); }
+  });
+  $('resetBtn').addEventListener('click', () => {
+    store.del(progressKey); loadProgress(); cur = null; render(); flash('Progress reset on this device.');
+  });
+  window.addEventListener('hashchange', () => { const c = configFromHash(); if (c) { config = c; loadProgress(); cur = null; render(); } });
+
+  loadProgress();
+  render();
+  </script>
+</body>
+</html>
